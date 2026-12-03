@@ -3,6 +3,7 @@ import Avatar from './Avatar.jsx'
 import ModePicker from './ModePicker.jsx'
 import { load, save } from '../lib/storage.js'
 import { describeMode } from '../data/modes.js'
+import { pickScenario } from '../data/scenarios.js'
 import { generateReply, summarize, RECENT_WINDOW, SUMMARIZE_AFTER } from '../lib/gemini.js'
 
 // Turns "*smiles* Hello" into an italic action + normal dialogue.
@@ -17,9 +18,10 @@ function StoryText({ text }) {
   )
 }
 
-function emptyChat(mode = null) {
+function emptyChat(mode = null, scenario = null) {
   return {
     mode, // null until the user picks one
+    scenario, // the randomly picked starting situation for this story
     messages: [],
     memory: '', // summary of older messages
     summarizedCount: 0, // how many messages are already inside "memory"
@@ -55,6 +57,8 @@ export default function ChatScreen({ character, profile, onBack }) {
         character,
         profile,
         mode: currentChat.mode,
+        scenario: currentChat.scenario,
+        userMessages: currentChat.messages.filter((m) => m.role === 'user').length,
         memory: currentChat.memory,
         messages: recent,
       })
@@ -79,7 +83,10 @@ export default function ChatScreen({ character, profile, onBack }) {
   }
 
   function handlePickMode(mode) {
-    const fresh = emptyChat(mode)
+    const scenario = pickScenario(character, mode)
+    // Visible in the browser console (F12), so you can check which scenario was picked.
+    console.info('Picked scenario:', scenario)
+    const fresh = emptyChat(mode, scenario)
     setChat(fresh)
     requestReply(fresh) // the character writes an opening that fits the mode
   }

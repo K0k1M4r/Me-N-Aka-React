@@ -5,7 +5,9 @@ import { RELATIONSHIPS, TONES, ATTITUDES } from '../data/modes.js'
 // Walks through up to three choices, then hands back a mode object:
 // { relationship: 'friendly' | 'flirty', tone: ..., attitude: ... | null }
 export default function ModePicker({ character, onPick, onBack }) {
-  const [relationship, setRelationship] = useState(null)
+  // Characters marked friendlyOnly (like Sonic, who is a teenager) skip the
+  // first question: they only have the friendly paths, never romance.
+  const [relationship, setRelationship] = useState(character.friendlyOnly ? 'friendly' : null)
   const [tone, setTone] = useState(null)
 
   let question, options, choose, goBack
@@ -23,7 +25,7 @@ export default function ModePicker({ character, onPick, onBack }) {
       if (relationship === 'friendly') onPick({ relationship, tone: id, attitude: null })
       else setTone(id)
     }
-    goBack = () => setRelationship(null)
+    goBack = character.friendlyOnly ? onBack : () => setRelationship(null)
   } else {
     question = `რას გრძნობს ${character.name} შენ მიმართ?`
     options = ATTITUDES

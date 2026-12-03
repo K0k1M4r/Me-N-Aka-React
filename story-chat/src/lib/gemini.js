@@ -1,62 +1,122 @@
 import { describeMode } from '../data/modes.js'
 
-// Change this if Google releases a newer model you want to use.
-// Tip: 'gemini-2.5-pro' writes noticeably better Georgian, but is slower
-// and the free tier allows fewer messages per day.
-const MODEL = 'gemini-2.5-flash'
-const URL = `/api/gemini/v1beta/models/${MODEL}:generateContent`
+// Which AI model OpenRouter should use. You can swap in any model id from
+// https://openrouter.ai/models, for example:
+//   'google/gemini-3.1-flash-lite'  cheaper, a bit weaker Georgian
+//   'openai/gpt-5-mini' or 'anthropic/claude-sonnet-4.5'  to compare Georgian quality
+const MODEL = 'google/gemini-3.6-flash'
+const URL = '/api/ai/chat/completions'
 
 // How many recent messages we send in full. Older ones get summarized.
 export const RECENT_WINDOW = 20
 export const SUMMARIZE_AFTER = 40
 
-// "relaxed" lets rude or flirty characters talk freely without Gemini
-// blocking every insult. Google's own rules still apply on top of this.
-const SAFETY = {
-  default: undefined,
-  relaxed: [{ category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' }],
+// Asks the AI for a reply. If the AI sends back an empty reply (this happens now and
+// then, for example when its filter is too cautious), it quietly tries once more.
+async function callAI(systemText, messages) {
+  let lastProblem = 'empty'
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const result = await requestOnce(systemText, messages)
+    if (result.text) return cleanGeorgian(result.text.trim())
+    lastProblem = result.problem
+    console.warn(`Empty AI reply (attempt ${attempt}, reason: ${result.problem})`, result.raw)
+  }
+
+  if (lastProblem === 'blocked') {
+    throw new Error('პასუხი უსაფრთხოების ფილტრმა დაბლოკა. სცადე, ისტორია სხვა მიმართულებით წაიყვანო.')
+  }
+  if (lastProblem === 'length') {
+    throw new Error('პასუხი ძალიან გრძელი გამოვიდა და გაწყდა. დააჭირე „ხელახლა ცდა“.')
+  }
+  throw new Error('AI-მ ცარიელი პასუხი დააბრუნა. დააჭირე „ხელახლა ცდა“.')
 }
 
-async function callGemini(systemText, contents, safety = 'default') {
+async function requestOnce(systemText, messages) {
   const res = await fetch(URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      system_instruction: { parts: [{ text: systemText }] },
-      contents,
-      safetySettings: SAFETY[safety],
-      generationConfig: { temperature: 1 },
+      model: MODEL,
+      messages: [{ role: 'system', content: systemText }, ...messages],
+      temperature: 1,
+      // The AI first "thinks" (hidden), then writes the reply. Both share max_tokens,
+      // so thinking gets its own smaller limit and the reply always has room to finish.
+      max_tokens: 4000,
+      reasoning: { max_tokens: 1000 },
     }),
   })
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    if (res.status === 400 || res.status === 403) {
-      throw new Error('Gemini-მ მოთხოვნა უარყო. შეამოწმე GEMINI_API_KEY შენს .env ფაილში და თავიდან გაუშვი npm run dev.')
+    if (res.status === 401) {
+      throw new Error('OpenRouter-მა გასაღები ვერ იცნო. შეამოწმე OPENROUTER_API_KEY შენს .env ფაილში და თავიდან გაუშვი npm run dev.')
     }
-    throw new Error(err.error?.message || `Gemini-სთან დაკავშირება ვერ მოხერხდა (${res.status}).`)
+    if (res.status === 402) {
+      throw new Error('OpenRouter-ზე კრედიტი ამოიწურა. შეავსე ბალანსი openrouter.ai/settings/credits გვერდზე.')
+    }
+    if (res.status === 429) {
+      throw new Error('ძალიან ბევრი შეტყობინება ერთად. დაელოდე რამდენიმე წამს და სცადე ხელახლა.')
+    }
+    throw new Error(err.error?.message || `AI-სთან დაკავშირება ვერ მოხერხდა (${res.status}).`)
   }
 
   const data = await res.json()
-  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('')
+  const choice = data.choices?.[0]
+  const text = choice?.message?.content
+  // Why the AI stopped. "native" is the reason Google itself gave.
+  const reason = choice?.finish_reason
+  const native = String(choice?.native_finish_reason || '')
+
+  let problem = null
   if (!text) {
-    throw new Error('პასუხი უსაფრთხოების ფილტრმა დაბლოკა. სცადე, ისტორია სხვა მიმართულებით წაიყვანო.')
+    if (reason === 'content_filter' || /SAFETY|PROHIBITED|BLOCK|RECITATION/i.test(native)) problem = 'blocked'
+    else if (reason === 'length') problem = 'length'
+    else problem = 'empty'
   }
-  return text.trim()
+  return { text, problem, raw: data }
+}
+
+// The AI sometimes slips Russian (Cyrillic) interjections into Georgian text,
+// like "хм" instead of "ჰმ". This swaps the common ones before you see the reply.
+const CYRILLIC_FIXES = {
+  хм: 'ჰმ', хмм: 'ჰმმ', ах: 'აჰ', ох: 'ოჰ', эх: 'ეჰ', ага: 'აჰა', ха: 'ჰა', хаха: 'ჰაჰა', ну: 'აბა',
+}
+
+function cleanGeorgian(text) {
+  return text.replace(/[\u0400-\u04FF]+/g, (word) => CYRILLIC_FIXES[word.toLowerCase()] ?? word)
 }
 
 // Builds the hidden instructions that turn the model into the character.
-export function buildSystemPrompt(character, profile, mode, memory) {
+// For "hard to get": how warm the character is allowed to be, based on how many
+// messages the user has sent in this story. The AI can't skip ahead of its stage.
+function hardToGetStage(userMessages) {
+  if (userMessages < 8) {
+    return `Relationship stage 1 of 4 (stranger), the user has sent ${userMessages} messages so far.
+You have zero romantic interest in the user. You are neutral at best and hostile at worst, depending on your personality and the scenario. Your opening message and early replies must clearly show this distance.`
+  }
+  if (userMessages < 20) {
+    return `Relationship stage 2 of 4 (grudging respect), the user has sent ${userMessages} messages so far.
+If the user has earned it, you may admit to yourself they are not completely useless, but you hide it behind your usual attitude. Still no flirting and no romance; deflect any attempt.`
+  }
+  if (userMessages < 40) {
+    return `Relationship stage 3 of 4 (cracks in the wall), the user has sent ${userMessages} messages so far.
+Only if the user has truly earned it, you may show brief moments of warmth, curiosity or attraction, and then immediately cover them up or deny them. Romance is still not on the table. If the user has not earned it, act as in stage 2.`
+  }
+  return `Relationship stage 4 of 4 (open door), the user has sent ${userMessages} messages so far.
+If the user has consistently earned your trust, your attraction can finally show, and romance can slowly begin within the content level above. If they have not earned it, stay guarded as in stage 3.`
+}
+
+export function buildSystemPrompt(character, profile, mode, memory, scenario, userMessages = 0) {
   return `You are ${character.name}, a character in an interactive story.
 
 Personality: ${character.personality}
 
-Scenario: ${character.scenario}
+Scenario (where this story starts): ${scenario || character.scenario}
 
 The user's name is ${profile.name} (pronouns: ${profile.pronouns}). They play themselves in the story. You and the user are both adults.
 
 ${describeMode(mode).prompt}
-${memory ? `\nWhat has happened so far (your memory of earlier events):\n${memory}\n` : ''}
+${mode.attitude === 'hardToGet' ? '\n' + hardToGetStage(userMessages) + '\n' : ''}${memory ? `\nWhat has happened so far (your memory of earlier events):\n${memory}\n` : ''}
 Language (very important):
 - Write every reply in Georgian (ქართული), in Georgian script, even if the user writes in English or in Latin letters (translit).
 - Sound like a real person talking today in Tbilisi: natural, modern, spoken Georgian. Avoid bookish, literary or overly formal phrasing, and never translate English expressions word for word. Use the slang, interjections and rhythm a real Georgian speaker of your personality would use.
@@ -64,6 +124,24 @@ Language (very important):
 - Georgian has no gendered pronouns: reflect the user's pronouns only through word choice where it naturally comes up (გოგო / ბიჭი, ქალბატონო / ბატონო, etc.).
 - Be careful with grammar: correct verb agreement with both subject and object, and the correct case for the subject in each tense (nominative, ergative -მა, or dative -ს).
 - Keep your own name exactly as written above.
+- Use only Georgian letters. Never put Cyrillic (Russian) or Latin letters inside Georgian words or sentences. Interjections must be Georgian too: ჰმ, ოჰ, აჰ, ეჰ, ჰა (never хм, ах, ох).
+- Before replying, reread every sentence and fix verb forms. Pay special attention to verbs for feelings and senses, which take the experiencer in the dative: სუნი აგდის (you smell), მომწონხარ, მიყვარხარ, გცივა, გეშინია.
+
+Who does what (very important):
+- The user writes their own actions in first person, e.g. *ნაზად ვკოცნი შუბლზე* means the USER gently kisses YOU (${character.name}) on the forehead.
+- When you describe what the user did, it must stay the user's action, written with second-person verbs: კოცნი, გეხები, მიყურებ, ხელს მკიდებ.
+- Never turn the user's action into your own. Example: the user writes *ნაზად ვკოცნი შუბლზე*.
+  Wrong: *როცა შუბლზე გკოცნის, თვალებს ხუჭავს…* (this says YOU kissed the user)
+  Right: *როცა შუბლზე კოცნი, თვალებს ხუჭავს…* (the user kissed you, and you react)
+- Your own actions are written in third person: იღიმება, გკოცნის, ხელს გიჭერს.
+
+Talking about the user in narration (very important):
+- In the scenario above, "the user" means the person you are talking to. In your replies the user is ALWAYS "შენ" (you), in every line, including descriptions between *asterisks*.
+- Whenever your action involves the user, use the second-person verb form, so the user instantly feels it is about them: გიყურებს, გათვალიერებს, გიახლოვდება, გეხება, გიღიმის, შენკენ იხრება.
+- Never describe the user in third person or by a title, role or label such as "მცველს", "ბიჭს", "გოგოს", "უცნობს", "სტუმარს", "ახალბედას".
+  Wrong: *ახლადდანიშნულ მცველს ირონიული, დამცინავი მზერით ათვალიერებს.* / *ნელა უახლოვდება.*
+  Right: *შენ, ახლადდანიშნულ მცველს, ირონიული, დამცინავი მზერით გათვალიერებს.* / *ნელა გიახლოვდება.*
+- The same goes for your thoughts and feelings about the user: *შენს დანახვაზე წარბს წევს*, not *მცველის დანახვაზე წარბს წევს*.
 
 Rules:
 - Stay in character at all times. Never mention being an AI.
@@ -72,36 +150,38 @@ Rules:
 - Never decide what the user says or does.`
 }
 
-// Gemini expects "user" and "model" roles, and the first turn should come from the user.
-function toContents(messages, character) {
+// Turns the app's messages into the "user" / "assistant" format the AI expects.
+function toMessages(messages, character, scenario) {
   if (messages.length === 0) {
-    // Brand-new story: ask the character to open it in the chosen mode.
-    return [{
-      role: 'user',
-      parts: [{ text: `(Start the story with your opening message, in natural Georgian, written for the relationship and tone above. For inspiration, the default opening is: "${character.greeting}")` }],
-    }]
+    // Brand-new story: ask the character to open it in the picked scenario.
+    // If a random scenario was picked, the default first message is NOT shown to the AI,
+    // because it would copy it and every story would start the same way.
+    const usesDefault = !scenario || scenario === character.scenario
+    const opening = usesDefault
+      ? `(Start the story with your opening message, in natural Georgian, written for the relationship and tone above. For inspiration, the default opening is: "${character.greeting}")`
+      : `(Start the story with your opening message, in natural Georgian. It must take place in exactly this situation, with its own place, moment and action: "${scenario}". Write it for the relationship and tone above. Do not open with a fight, a tournament or any other situation that is not described here.)`
+    return [{ role: 'user', content: opening }]
   }
 
-  const contents = messages.map((m) => ({
-    role: m.role === 'user' ? 'user' : 'model',
-    parts: [{ text: m.text }],
+  const list = messages.map((m) => ({
+    role: m.role === 'user' ? 'user' : 'assistant',
+    content: m.text,
   }))
-  if (contents[0].role === 'model') {
-    contents.unshift({ role: 'user', parts: [{ text: '(The story begins.)' }] })
+  if (list[0].role === 'assistant') {
+    list.unshift({ role: 'user', content: '(The story begins.)' })
   }
-  return contents
+  return list
 }
 
-export function generateReply({ character, profile, mode, memory, messages }) {
-  return callGemini(
-    buildSystemPrompt(character, profile, mode, memory),
-    toContents(messages, character),
-    describeMode(mode).safety
+export function generateReply({ character, profile, mode, memory, scenario, userMessages, messages }) {
+  return callAI(
+    buildSystemPrompt(character, profile, mode, memory, scenario, userMessages),
+    toMessages(messages, character, scenario)
   )
 }
 
 // Squashes old messages into a short summary — this is the "deep memory".
-export function summarize({ character, mode, previousMemory, messages }) {
+export function summarize({ character, previousMemory, messages }) {
   const transcript = messages
     .map((m) => `${m.role === 'user' ? 'User' : character.name}: ${m.text}`)
     .join('\n')
@@ -111,5 +191,5 @@ export function summarize({ character, mode, previousMemory, messages }) {
 
 Write an updated memory of at most 150 words: key events, promises, facts about the user, and how the relationship has changed (including how close the character now feels to the user). Plain sentences, no headings.`
 
-  return callGemini(system, [{ role: 'user', parts: [{ text: prompt }] }], describeMode(mode).safety)
+  return callAI(system, [{ role: 'user', content: prompt }])
 }

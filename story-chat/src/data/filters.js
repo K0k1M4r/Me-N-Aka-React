@@ -14,5 +14,6 @@ export const CATEGORIES = [
   { id: 'enemies', label: 'მტრებიდან შეყვარებულებამდე' },
   { id: 'dark', label: 'ბნელი რომანი' },
   { id: 'anime', label: 'ანიმე პერსონაჟები' },
+  { id: 'games', label: 'თამაშის პერსონაჟები' },
   { id: 'custom', label: 'შენი პერსონაჟები' },
 ]
