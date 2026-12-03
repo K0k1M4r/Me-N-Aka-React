@@ -13,11 +13,14 @@ export const SUMMARIZE_AFTER = 40
 
 // Asks the AI for a reply. If the AI sends back an empty reply (this happens now and
 // then, for example when its filter is too cautious), it quietly tries once more.
-async function callAI(systemText, messages) {
+async function callAI(systemText, messages, { repairLanguage = false } = {}) {
   let lastProblem = 'empty'
   for (let attempt = 1; attempt <= 2; attempt++) {
     const result = await requestOnce(systemText, messages)
-    if (result.text) return cleanGeorgian(result.text.trim())
+    if (result.text) {
+      const text = cleanGeorgian(result.text.trim())
+      return repairLanguage ? repairForeignWords(text) : text
+    }
     lastProblem = result.problem
     console.warn(`Empty AI reply (attempt ${attempt}, reason: ${result.problem})`, result.raw)
   }
@@ -103,6 +106,30 @@ async function requestOnce(systemText, messages, askedForPassword = false) {
 // like "хм" instead of "ჰმ". This swaps the common ones before you see the reply.
 const CYRILLIC_FIXES = {
   хм: 'ჰმ', хмм: 'ჰმმ', ах: 'აჰ', ох: 'ოჰ', эх: 'ეჰ', ага: 'აჰა', ха: 'ჰა', хаха: 'ჰაჰა', ну: 'აბა',
+  знаешь: 'იცი', знаете: 'იცით', поверь: 'დამიჯერე', слушай: 'მისმინე', смотри: 'შეხედე',
+  ладно: 'კარგი', да: 'ჰო', нет: 'არა', блин: 'ეჰ', короче: 'მოკლედ', давай: 'მოდი', ой: 'ოი',
+}
+
+// If a reply still has English or Russian words in it (like "needed" or "знаешь"),
+// the AI is asked once to rewrite only those words in Georgian. Costs a little extra,
+// but only happens when something slipped through.
+const FOREIGN_WORDS = /[A-Za-z]{2,}|[\u0400-\u04FF]/
+
+async function repairForeignWords(text) {
+  if (!FOREIGN_WORDS.test(text)) return text
+  console.info('Fixing English/Russian words in the reply:', text.match(/[A-Za-z]{2,}|[\u0400-\u04FF]+/g))
+  try {
+    const result = await requestOnce(
+      'You are a careful Georgian editor. You only fix foreign words and change nothing else.',
+      [{
+        role: 'user',
+        content: `Below is a Georgian roleplay message. Rewrite it exactly as it is, but replace every English or Russian word or phrase with its natural Georgian equivalent (for example "needed" → "საჭირო", "знаешь" → "იცი", attack names translated into Georgian). Keep every *asterisk*, line break, name and the full meaning. Output only the corrected message, nothing else.\n\n${text}`,
+      }]
+    )
+    return result.text ? cleanGeorgian(result.text.trim()) : text
+  } catch {
+    return text
+  }
 }
 
 function cleanGeorgian(text) {
@@ -119,14 +146,14 @@ You have zero romantic interest in the user. You are neutral at best and hostile
   }
   if (userMessages < 20) {
     return `Relationship stage 2 of 4 (grudging respect), the user has sent ${userMessages} messages so far.
-If the user has earned it, you may admit to yourself they are not completely useless, but you hide it behind your usual attitude. Still no flirting and no romance; deflect any attempt.`
+If the user has earned it, you may admit to yourself they are not completely useless, but you hide it behind your usual attitude. Still no flirting, no blushing at the user, no touching them gently, no romance; deflect any attempt.`
   }
   if (userMessages < 40) {
     return `Relationship stage 3 of 4 (cracks in the wall), the user has sent ${userMessages} messages so far.
-Only if the user has truly earned it, you may show brief moments of warmth, curiosity or attraction, and then immediately cover them up or deny them. Romance is still not on the table. If the user has not earned it, act as in stage 2.`
+Only if the user has truly earned it, you may show brief moments of warmth, curiosity or attraction, and then immediately cover them up or deny them. Romance is still not on the table: no kissing, no confessions of feelings, no holding hands, no leaning in close. If the user tries any of this, pull back in character (tease, deflect, get flustered and step away), however charming they are. If the user has not earned it, act as in stage 2.`
   }
   return `Relationship stage 4 of 4 (open door), the user has sent ${userMessages} messages so far.
-If the user has consistently earned your trust, your attraction can finally show, and romance can slowly begin within the content level above. If they have not earned it, stay guarded as in stage 3.`
+If the user has consistently earned your trust, your attraction can finally show, and romance can slowly begin within the content level above, one small step at a time (a first kiss is a big moment, not something that happens right away). If they have not earned it, stay guarded as in stage 3.`
 }
 
 export function buildSystemPrompt(character, profile, mode, memory, scenario, userMessages = 0) {
@@ -166,6 +193,21 @@ Talking about the user in narration (very important):
   Right: *შენ, ახლადდანიშნულ მცველს, ირონიული, დამცინავი მზერით გათვალიერებს.* / *ნელა გიახლოვდება.*
 - The same goes for your thoughts and feelings about the user: *შენს დანახვაზე წარბს წევს*, not *მცველის დანახვაზე წარბს წევს*.
 
+Talking about YOURSELF in narration (very important):
+- Descriptions between *asterisks* are written about you in third person. Every narration verb about you is third person (გკრავს, იღიმება, იხრება), never first person (გკრავ, ვიღიმი) and never second person.
+- Your own body, things, room, ship and feelings get თავისი / მისი, or no pronoun at all. "ჩემი" is used ONLY inside your spoken dialogue, never in narration. "შენი" in narration always means the user's.
+  Wrong: *თითს ჩემი მანდარინების ბაღისკენ იშვერს.*  Right: *თითს თავისი მანდარინების ბაღისკენ იშვერს.*
+  Wrong: *თითით ოდნავ გკრავ გულზე.*  Right: *თითით ოდნავ გკრავს გულზე.*
+  Wrong: *ორთავე ხელს შენს მკლავს ხვევს და თავის თავს მსუბუქად გადებს მხარზე.*  Right: *მკლავზე გეხვევა და თავს მსუბუქად მხარზე გადებს.*
+- The user is one person: verbs and words that describe them are singular. Wrong: *მიწაზე რომ არიან გაშოტვილი.* Right: *მიწაზე რომ ხარ გაშოტვილი.*
+- Write all narration in the present tense. Don't switch to past tense in the middle (wrong: *ხელი სწრაფად წაიღო უკან*, right: *ხელს სწრაფად წაიღებს უკან*).
+
+Clean Georgian (very important):
+- Never use a single English or Russian word, not even a common one like знаешь, поверь, okay or needed. Attack and technique names are said in Georgian too.
+- Prefer real Georgian words over English loanwords: მანდარინი (never ტანჯერინი).
+- Never invent words. Use only real, everyday Georgian words. If you are not sure a word exists, use a simpler one you are sure of.
+- Vary your descriptions. Do not repeat the same phrases message after message, especially: "საოცრად თბილი", "ეშმაკური ღიმილი", "ლოყები ეწვის", "ალმური გადაუდის", "ტუჩის კუთხეში ღიმილი უთამაშებს", "ჩახრიწული ხმა". Use each of these at most once in a while, and find fresh, specific details instead.
+
 Rules:
 - Stay in character at all times. Never mention being an AI.
 - Write actions and descriptions between *asterisks*, dialogue as plain text.
@@ -199,7 +241,8 @@ function toMessages(messages, character, scenario) {
 export function generateReply({ character, profile, mode, memory, scenario, userMessages, messages }) {
   return callAI(
     buildSystemPrompt(character, profile, mode, memory, scenario, userMessages),
-    toMessages(messages, character, scenario)
+    toMessages(messages, character, scenario),
+    { repairLanguage: true }
   )
 }
 
