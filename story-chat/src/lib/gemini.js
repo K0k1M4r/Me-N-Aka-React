@@ -31,10 +31,21 @@ async function callAI(systemText, messages) {
   throw new Error('AI-მ ცარიელი პასუხი დააბრუნა. დააჭირე „ხელახლა ცდა“.')
 }
 
-async function requestOnce(systemText, messages) {
+// On the online version, testers type a password once. It's saved in their browser.
+const PASSWORD_KEY = 'storychat:testerPassword'
+
+function getTesterPassword() {
+  try { return localStorage.getItem(PASSWORD_KEY) || '' } catch { return '' }
+}
+
+function setTesterPassword(value) {
+  try { localStorage.setItem(PASSWORD_KEY, value) } catch { /* storage blocked */ }
+}
+
+async function requestOnce(systemText, messages, askedForPassword = false) {
   const res = await fetch(URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-tester-password': getTesterPassword() },
     body: JSON.stringify({
       model: MODEL,
       messages: [{ role: 'system', content: systemText }, ...messages],
@@ -48,6 +59,18 @@ async function requestOnce(systemText, messages) {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
+    if (res.status === 401 && err.error?.code === 'tester_password') {
+      // Ask the tester for the password once, then try again.
+      if (!askedForPassword) {
+        const entered = window.prompt('შეიყვანე ტესტერის პაროლი:')
+        if (entered) {
+          setTesterPassword(entered.trim())
+          return requestOnce(systemText, messages, true)
+        }
+      }
+      setTesterPassword('')
+      throw new Error('ტესტერის პაროლი არასწორია. დააჭირე „ხელახლა ცდა“ და შეიყვანე სწორი პაროლი.')
+    }
     if (res.status === 401) {
       throw new Error('OpenRouter-მა გასაღები ვერ იცნო. შეამოწმე OPENROUTER_API_KEY შენს .env ფაილში და თავიდან გაუშვი npm run dev.')
     }
