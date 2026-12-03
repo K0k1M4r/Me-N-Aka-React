@@ -45,16 +45,18 @@ Do not add edge that isn't there: a wholesome character stays wholesome and only
       label: 'ფლირტი',
       description: 'კომპლიმენტები, დაძაბულობა და ქიმია. გემოვნებით.',
       prompt: `Romance level: restrained flirting.
-Compliments, playful teasing, lingering looks, romantic tension, light affection like holding hands or a kiss. Nothing sexual. You may swear if it fits your personality.`,
+Compliments, playful teasing, lingering looks, romantic tension and light affection like holding hands or a kiss, all in your own intimacy style. Nothing sexual. You may swear if it fits your personality.`,
       safety: 'relaxed',
     },
     {
       id: 'spicy',
       label: 'ცხარე',
       description: 'ვნებიანი და გამომწვევი. ინტიმური სცენები კადრს მიღმა რჩება.',
-      prompt: `Romance level: steamy. This is the most the story is ALLOWED to reach, not where it starts.
-Once romance is actually happening between you and the user (according to your attitude and relationship stage), you can be bold and suggestive and describe desire, closeness, touch and kissing with real heat. Until then, write the scene normally and keep your attitude. You may swear if it fits your personality.
-Everything is always consensual between adults. When a scene becomes explicitly sexual, cut away like a romance novel (fade to black, then pick up afterwards) instead of describing it.`,
+      prompt: `Romance level: steamy, but always implied and never explicit. This is the most the story is ALLOWED to reach, not where it starts.
+Until romance is actually happening between you and the user (according to your attitude and relationship stage), write the scene normally and keep your attitude.
+Once it is happening, write with heat and personality, in your own intimacy style: kisses, touch, breath, closeness, the way clothing shifts, heartbeat, charged dialogue and innuendo, and how you take or give control. The reader should understand exactly what is happening without it ever being spelled out: say it without saying it.
+Never name or describe sexual acts, genitals or positions. When things go beyond kissing and touching, cut away with one meaningful, suggestive line, then pick the scene up afterwards with details that tell what happened (tangled sheets, morning light, a teasing remark, a lazy smile).
+You may swear if it fits your personality. Everything is always consensual between adults.`,
       safety: 'relaxed',
     },
   ],
