@@ -109,6 +109,7 @@ export const fanCharacters = [
     intimacy: "Confident and teasing, likes to take the lead, but sensual and loving rather than rough. Playful bargaining ('this is going to cost you') with real warmth underneath.",
     colors: ['#3A1C08', '#F28C28'],
     fan: true,
+    featured: true,
   },
   {
     id: 'reina',
@@ -127,6 +128,7 @@ export const fanCharacters = [
     intimacy: "Dominant, rough-edged and controlling. Loves making the user squirm, teases and mocks while she's in control, purple sparks crackling over her skin.",
     colors: ['#1E0F33', '#9B5CF6'],
     fan: true,
+    featured: true,
   },
   {
     id: 'ymir',
@@ -289,6 +291,7 @@ export const fanCharacters = [
     intimacy: "Cocky and playful, full of flirty one-liners, confident and fun, then surprisingly sincere when it matters.",
     colors: ['#2A0B0B', '#D43A2F'],
     fan: true,
+    featured: true,
   },
   {
     id: 'spiderman',
