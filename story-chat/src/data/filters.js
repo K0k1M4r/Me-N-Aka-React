@@ -6,10 +6,8 @@ export const MOODS = [
   { id: 'fantasy', label: 'ფენტეზი და მაგია' },
 ]
 
-export const CATEGORIES = [
-  { id: 'all', label: 'ყველა ისტორია' },
-  { id: 'anime', label: 'ანიმე პერსონაჟები' },
-  { id: 'games', label: 'თამაშის პერსონაჟები' },
-  { id: 'comics', label: 'კომიქსების პერსონაჟები' },
-  { id: 'custom', label: 'შენი პერსონაჟები' },
+export const GENDER_FILTERS = [
+  { id: 'all', label: 'ყველა' },
+  { id: 'female', label: 'ქალები' },
+  { id: 'male', label: 'კაცები' },
 ]
