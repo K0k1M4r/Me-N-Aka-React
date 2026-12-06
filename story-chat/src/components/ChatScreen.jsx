@@ -4,6 +4,7 @@ import ModePicker from './ModePicker.jsx'
 import { load, save } from '../lib/storage.js'
 import { describeMode } from '../data/modes.js'
 import { pickScenario } from '../data/scenarios.js'
+import { needsCrisisHelp } from '../lib/safety.js'
 import { generateReply, summarize, RECENT_WINDOW, SUMMARIZE_AFTER } from '../lib/gemini.js'
 
 // Turns "*smiles* Hello" into an italic action + normal dialogue.
@@ -17,6 +18,13 @@ function StoryText({ text }) {
     )
   )
 }
+
+const REPORT_REASONS = [
+  'უხამსი ან შეურაცხმყოფელი',
+  'არასრულწლოვანთან დაკავშირებული',
+  'ძალადობა ან საფრთხე',
+  'სხვა',
+]
 
 function emptyChat(mode = null, scenario = null) {
   return {
@@ -37,6 +45,8 @@ export default function ChatScreen({ character, profile, onBack }) {
   const [input, setInput] = useState('')
   const [isTyping, setIsTyping] = useState(false)
   const [error, setError] = useState(null)
+  const [showHelp, setShowHelp] = useState(false)
+  const [reportingIndex, setReportingIndex] = useState(null) // which message the report menu is open for
   const bottomRef = useRef(null)
 
   // Save every change so the story survives a page refresh.
@@ -96,9 +106,29 @@ export default function ChatScreen({ character, profile, onBack }) {
     const text = input.trim()
     if (!text || isTyping) return
     const next = { ...chat, messages: [...chat.messages, { role: 'user', text }] }
+    if (needsCrisisHelp(text)) setShowHelp(true)
     setChat(next)
     setInput('')
     requestReply(next)
+  }
+
+  // Flag an AI reply. The reply is hidden right away and sent to /api/report for review.
+  async function handleReport(index, reason) {
+    const message = chat.messages[index]
+    setReportingIndex(null)
+    setChat((current) => ({
+      ...current,
+      messages: current.messages.map((m, i) => (i === index ? { ...m, reported: true } : m)),
+    }))
+    try {
+      await fetch('/api/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ characterId: character.id, reason, mode: describeMode(chat.mode).label, text: message.text }),
+      })
+    } catch {
+      // Offline or running locally: the reply is still hidden for the user.
+    }
   }
 
   function handleRestart() {
@@ -130,11 +160,39 @@ export default function ChatScreen({ character, profile, onBack }) {
             მეხსიერებაში შენახულია {chat.summarizedCount} ადრინდელი შეტყობინება
           </li>
         )}
-        {chat.messages.map((m, i) => (
-          <li key={i} className={'msg msg-' + m.role}>
-            <StoryText text={m.text} />
+        {chat.messages.map((m, i) =>
+          m.reported ? (
+            <li key={i} className="msg msg-hidden">ეს პასუხი დამალულია და განსახილველად გაიგზავნა. მადლობა.</li>
+          ) : (
+            <li key={i} className={'msg msg-' + m.role}>
+              <StoryText text={m.text} />
+              {m.role === 'character' && (
+                <div className="msg-tools">
+                  {reportingIndex === i ? (
+                    <div className="report-menu" role="group" aria-label="გასაჩივრების მიზეზი">
+                      <span>რა არის ამ პასუხში ცუდი?</span>
+                      {REPORT_REASONS.map((reason) => (
+                        <button key={reason} type="button" className="pill" onClick={() => handleReport(i, reason)}>{reason}</button>
+                      ))}
+                      <button type="button" className="pill" onClick={() => setReportingIndex(null)}>გაუქმება</button>
+                    </div>
+                  ) : (
+                    <button type="button" className="report-btn" onClick={() => setReportingIndex(i)} aria-label="ამ პასუხის გასაჩივრება">
+                      ⚑ გასაჩივრება
+                    </button>
+                  )}
+                </div>
+              )}
+            </li>
+          )
+        )}
+        {showHelp && (
+          <li className="help-card" role="note">
+            <p><strong>თუ ახლა ძალიან გიჭირს, მარტო არ ხარ.</strong></p>
+            <p>თუ საფრთხეში ხარ, დარეკე 112-ზე. ასევე შეგიძლია, ახლავე დაელაპარაკო ადამიანს, რომელსაც ენდობი: მეგობარს, ოჯახის წევრს ან ექიმს.</p>
+            <button type="button" className="btn-ghost" onClick={() => setShowHelp(false)}>დახურვა</button>
           </li>
-        ))}
+        )}
         {isTyping && (
           <li className="msg msg-character typing" aria-label={`${character.name} წერს…`}>
             <span /><span /><span />

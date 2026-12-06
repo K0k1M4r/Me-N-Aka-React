@@ -4,7 +4,7 @@ import { MOODS, GENDER_FILTERS } from '../data/filters.js'
 import { sortCharacters } from '../data/order.js'
 
 
-export default function Home({ characters, onOpen, onCreate }) {
+export default function Home({ characters, onOpen, onCreate, onOpenLegal }) {
   const [query, setQuery] = useState('')
   const [mood, setMood] = useState('all')
   const [gender, setGender] = useState('all')
@@ -104,7 +104,10 @@ export default function Home({ characters, onOpen, onCreate }) {
         )}
       </section>
 
-      <footer className="site-footer">Story Chat</footer>
+      <footer className="site-footer">
+        <span>Story Chat · მხოლოდ 18+</span>
+        <button type="button" className="text-link" onClick={onOpenLegal}>კონფიდენციალურობა და წესები</button>
+      </footer>
     </main>
   )
 }

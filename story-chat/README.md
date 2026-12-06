@@ -28,3 +28,16 @@ That proxy only exists during `npm run dev`. To deploy, you'll need a small serv
 
 `api/ai/chat/completions.js` is the small server part: it adds the key, checks the password,
 and only allows the models listed in it.
+
+## Safety features
+- **18+ check:** the first screen asks for a date of birth. Only "is an adult" is saved, never the date.
+- **Report button:** "⚑ გასაჩივრება" under each AI reply hides it and sends it to `api/report.js`.
+  Reports appear in Vercel → Logs (search "REPORT"). Optional: set `REPORT_WEBHOOK_URL` in Vercel
+  to a Discord channel webhook to get every report posted there.
+- **Help card:** if a message mentions suicide or self-harm, a card with the 112 emergency number appears,
+  and the AI is told to step out of character and respond with care.
+- **Adult-only characters:** user-created characters described as minors are blocked (`src/lib/safety.js`),
+  and the AI is told to stop romance if anyone involved is under 18.
+- **Privacy & terms:** `src/components/LegalPage.jsx` (a draft: have it checked before a paid launch).
+  Put your email in `CONTACT_EMAIL` in `src/config.js`.
+- **Delete my data:** in the profile screen (click your name in the header).

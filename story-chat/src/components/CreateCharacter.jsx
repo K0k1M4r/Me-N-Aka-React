@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Cover from './Cover.jsx'
+import { describesMinor } from '../lib/safety.js'
 
 const PALETTES = [
   ['#4A1526', '#E0466E'],
@@ -17,6 +18,7 @@ export default function CreateCharacter({ onCreate, onCancel }) {
   const [palette, setPalette] = useState(0)
 
   const update = (field) => (e) => setForm({ ...form, [field]: e.target.value })
+  const [problem, setProblem] = useState(null)
   const ready = form.name.trim() && form.personality.trim() && form.greeting.trim()
 
   // Live preview of the card while you type.
@@ -28,6 +30,12 @@ export default function CreateCharacter({ onCreate, onCancel }) {
   function handleSubmit(e) {
     e.preventDefault()
     if (!ready) return
+    // Every character must be an adult. Block descriptions that sound like a minor.
+    if (describesMinor(Object.values(form).join(' '))) {
+      setProblem('ყველა პერსონაჟი უნდა იყოს სრულწლოვანი (18+). წაშალე ასაკი 18-ზე ნაკლები, ან სიტყვები, რომლებიც სკოლის მოსწავლეს, მოზარდს ან ბავშვს აღწერს.')
+      return
+    }
+    setProblem(null)
     onCreate({
       id: 'custom-' + Date.now(),
       name: form.name.trim(),
@@ -101,6 +109,8 @@ export default function CreateCharacter({ onCreate, onCancel }) {
               ))}
             </div>
           </fieldset>
+
+          {problem && <p className="form-problem" role="alert">{problem}</p>}
 
           <div className="create-actions">
             <button type="button" className="btn-ghost" onClick={onCancel}>გაუქმება</button>

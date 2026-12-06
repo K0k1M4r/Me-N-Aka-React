@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { starterCharacters } from './data/characters.js'
 import { fanCharacters } from './data/fanCharacters.js'
 import { SHOW_FAN_CHARACTERS } from './config.js'
-import { load, save } from './lib/storage.js'
+import { load, save, clearAll } from './lib/storage.js'
 import Header from './components/Header.jsx'
 import AgeGate from './components/AgeGate.jsx'
 import Home from './components/Home.jsx'
 import ChatScreen from './components/ChatScreen.jsx'
 import CreateCharacter from './components/CreateCharacter.jsx'
+import LegalPage from './components/LegalPage.jsx'
 
 // Older versions saved only a name; turn that into a profile.
 function loadProfile() {
@@ -24,6 +25,7 @@ export default function App() {
   // Which screen is showing: 'stories', 'create', or 'chat'
   const [screen, setScreen] = useState('stories')
   const [activeId, setActiveId] = useState(null)
+  const [legalOpen, setLegalOpen] = useState(false)
 
   useEffect(() => save('customCharacters', customCharacters), [customCharacters])
 
@@ -45,10 +47,22 @@ export default function App() {
   ]
   const activeCharacter = allCharacters.find((c) => c.id === activeId)
 
-  if (!profile || editingProfile) {
+  // The privacy & terms page can be opened from anywhere, even before the profile exists.
+  if (legalOpen) {
+    return <LegalPage onClose={() => setLegalOpen(false)} />
+  }
+
+  // Ask for the profile (and the 18+ check) if it's missing, being edited,
+  // or was saved by an older version that only had a checkbox.
+  if (!profile || editingProfile || !profile.adultVerified) {
     return (
       <AgeGate
         initial={profile}
+        onOpenLegal={() => setLegalOpen(true)}
+        onDeleteData={() => {
+          clearAll()
+          window.location.reload()
+        }}
         onEnter={(next) => {
           save('profile', next)
           setProfile(next)
@@ -93,6 +107,7 @@ export default function App() {
         />
       ) : (
         <Home
+          onOpenLegal={() => setLegalOpen(true)}
           characters={allCharacters}
           onOpen={openStory}
           onCreate={() => setScreen('create')}

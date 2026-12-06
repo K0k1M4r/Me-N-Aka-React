@@ -18,3 +18,14 @@ export function save(key, value) {
     // Storage full or blocked — the app keeps working, it just won't remember.
   }
 }
+
+// Deletes everything this site has saved in this browser (profile, chats, characters).
+export function clearAll() {
+  try {
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(PREFIX))
+      .forEach((key) => localStorage.removeItem(key))
+  } catch {
+    // Storage blocked — nothing to delete.
+  }
+}

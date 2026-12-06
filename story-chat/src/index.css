@@ -142,11 +142,15 @@ button { cursor: pointer; }
   color: var(--c2); opacity: 0.18;
   pointer-events: none;
 }
+.cover-photo {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center top;
+}
 .cover-shade {
   position: absolute; inset: 0;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.45) 32%, transparent 58%);
 }
-.cover-art > :not(.cover-monogram):not(.cover-shade) { position: relative; z-index: 1; }
+.cover-art > :not(.cover-monogram):not(.cover-shade):not(.cover-photo) { position: relative; z-index: 1; }
 .genre-pill {
   position: absolute !important; top: 0.8rem; left: 0.8rem;
   background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px);
@@ -357,6 +361,43 @@ button { cursor: pointer; }
   background: rgba(0, 0, 0, 0.92);
 }
 .composer textarea { flex: 1; resize: none; max-height: 8rem; border-radius: 20px; }
+
+/* ---------- Safety, reporting, legal ---------- */
+.text-link { background: none; border: 0; padding: 0; color: var(--rose); text-decoration: underline; text-underline-offset: 3px; font: inherit; }
+.text-link:hover { color: var(--linen); }
+.legal-note { color: var(--mauve-dim); font-size: 0.85rem; }
+.field-hint { color: var(--mauve-dim); font-size: 0.8rem; }
+.dob-row { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 0.5rem; }
+.dob-row select {
+  background: var(--velvet); color: var(--linen); border: 1px solid transparent;
+  border-radius: var(--r-field); padding: 0.75rem 0.7rem; font: inherit;
+}
+.dob-row select:focus { border-color: rgba(217, 88, 122, 0.55); outline: none; }
+.danger-zone { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--velvet-2); display: flex; flex-direction: column; gap: 0.75rem; align-items: flex-start; }
+.danger-zone p { color: var(--mauve); font-size: 0.88rem; }
+.btn-danger { background: none; border: 1px solid #7A2A3A; color: #F08A9A; border-radius: 999px; padding: 0.55rem 1.1rem; }
+.btn-danger:hover { background: #2A1018; }
+.form-problem { background: #2A1018; color: #F3C2CB; border-radius: var(--r-field); padding: 0.75rem 1rem; font-size: 0.9rem; }
+
+.msg-tools { margin-top: 0.4rem; }
+.report-btn { background: none; border: 0; padding: 0; color: var(--mauve-dim); font-size: 0.78rem; opacity: 0; transition: opacity 0.15s ease; }
+.msg:hover .report-btn, .report-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .report-btn { opacity: 0.7; } }
+.report-menu { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; font-size: 0.85rem; color: var(--mauve); }
+.report-menu > span { width: 100%; margin-bottom: 0.15rem; }
+.report-menu .pill { background: var(--velvet-2); }
+.msg-hidden { align-self: flex-start; color: var(--mauve-dim); font-size: 0.85rem; font-style: italic; background: none; padding: 0.4rem 0.2rem; }
+.help-card { align-self: stretch; background: #1F1A2A; border-radius: var(--r-field); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.help-card p { color: var(--linen); font-size: 0.92rem; }
+.help-card .btn-ghost { align-self: flex-start; padding-left: 0; }
+
+.site-footer { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; justify-content: center; }
+.legal { min-height: 100vh; }
+.legal-body { max-width: 42rem; margin: 0 auto; padding: 1rem 1.25rem 4rem; }
+.legal-tabs { display: flex; gap: 0.5rem; margin-bottom: 2rem; }
+.legal h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); margin-bottom: 1.25rem; }
+.legal h2 { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; }
+.legal p { color: var(--mauve); line-height: 1.75; margin-bottom: 0.6rem; }
 
 /* ---------- Small screens ---------- */
 @media (max-width: 860px) {
