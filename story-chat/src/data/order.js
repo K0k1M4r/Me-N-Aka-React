@@ -1,5 +1,5 @@
 // The order characters appear in on the home page.
-// Anime first, then games, then comics. Each series stays together,
+// Anime first, then games. Each series stays together,
 // series are sorted by popularity, and so are the characters inside each series.
 // A character missing from this list (for example one the user created) goes at the end.
 export const CHARACTER_ORDER = [
@@ -8,8 +8,6 @@ export const CHARACTER_ORDER = [
   'naruto', 'sasuke', 'kakashi', 'itachi', 'sakura', 'hinata', 'tsunade',
   // One Piece
   'luffy', 'zoro', 'nami', 'sanji', 'robin', 'ace', 'law', 'shanks', 'hancock',
-  // Dragon Ball Z
-  'goku', 'vegeta', 'bulma', 'android18',
   // Attack on Titan
   'levi', 'eren', 'mikasa', 'erwin', 'hange',
   // Jujutsu Kaisen
@@ -48,22 +46,18 @@ export const CHARACTER_ORDER = [
   'kurisu',
 
   // ---------- Games ----------
-  'kratos',     // God of War
-  'geralt',     // The Witcher
   'lara',       // Tomb Raider
-  'tifa',       // Final Fantasy VII
-  'leon',       // Resident Evil
-  'arthur',     // Red Dead Redemption 2
   'dante',      // Devil May Cry
-  '2b',         // NieR: Automata
-  'bayonetta',  // Bayonetta
+  'vergil',     // Devil May Cry
+  'kazuya',     // Tekken 8
   'reina',      // Tekken 8
-
-  // ---------- Comics ----------
-  // DC
-  'batman', 'wonderwoman', 'harley', 'catwoman',
-  // Marvel
-  'spiderman', 'banner', 'blackwidow', 'scarletwitch', 'magneto', 'doom',
+  'armorking',  // Tekken 8
+  '2b',         // NieR: Automata
+  'majima',     // Like a Dragon (Yakuza)
+  'ichiban',    // Like a Dragon (Yakuza)
+  'bayonetta',  // Bayonetta
+  'mai',        // The King of Fighters
+  'ivy',        // Soulcalibur
 ]
 
 export function sortCharacters(characters) {

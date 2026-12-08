@@ -12,7 +12,7 @@ export default function Home({ characters, onOpen, onCreate, onOpenLegal }) {
   const spotlight = characters.filter((c) => c.featured)
 
   const q = query.trim().toLowerCase()
-  // Anime first, then games, then comics; series stay together (see data/order.js).
+  // Anime first, then games; series stay together (see data/order.js).
   const visible = sortCharacters(characters).filter((c) => {
     if (mood !== 'all' && !c.moods?.includes(mood)) return false
     if (gender !== 'all' && c.gender !== gender) return false
