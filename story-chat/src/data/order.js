@@ -51,12 +51,12 @@ export const CHARACTER_ORDER = [
   'vergil',     // Devil May Cry
   'kazuya',     // Tekken 8
   'reina',      // Tekken 8
-  'armorking',  // Tekken 8
   '2b',         // NieR: Automata
   'majima',     // Like a Dragon (Yakuza)
   'ichiban',    // Like a Dragon (Yakuza)
   'bayonetta',  // Bayonetta
-  'mai',        // The King of Fighters
+  'terry',      // Fatal Fury / The King of Fighters
+  'mai',        // Fatal Fury / The King of Fighters
   'ivy',        // Soulcalibur
 ]
 
