@@ -17,7 +17,7 @@ export default function Home({ characters, onOpen, onCreate, onOpenLegal }) {
     if (mood !== 'all' && !c.moods?.includes(mood)) return false
     if (gender !== 'all' && c.gender !== gender) return false
     if (!q) return true
-    const haystack = [c.name, c.role, c.genre, c.storyTitle, ...(c.tags || [])].join(' ').toLowerCase()
+    const haystack = [c.name, c.role, c.storyTitle, ...(c.tags || [])].join(' ').toLowerCase()
     return haystack.includes(q)
   })
 
@@ -34,7 +34,7 @@ export default function Home({ characters, onOpen, onCreate, onOpenLegal }) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="მოძებნე სახელით, სერიალით ან თამაშით"
+            placeholder="მოძებნე ხასიათით ან ისტორიით"
             aria-label="პერსონაჟის ძებნა"
           />
         </label>

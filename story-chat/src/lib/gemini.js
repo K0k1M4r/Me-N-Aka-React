@@ -13,13 +13,15 @@ export const SUMMARIZE_AFTER = 40
 
 // Asks the AI for a reply. If the AI sends back an empty reply (this happens now and
 // then, for example when its filter is too cautious), it quietly tries once more.
-async function callAI(systemText, messages, { repairLanguage = false } = {}) {
+async function callAI(systemText, messages, { repairLanguage = false, secretWords = [], userName = '' } = {}) {
   let lastProblem = 'empty'
   for (let attempt = 1; attempt <= 2; attempt++) {
     const result = await requestOnce(systemText, messages)
     if (result.text) {
-      const text = cleanGeorgian(result.text.trim())
-      return repairLanguage ? repairForeignWords(text) : text
+      let text = cleanGeorgian(result.text.trim())
+      if (repairLanguage) text = await repairForeignWords(text)
+      if (secretWords.length) text = await repairSecretWords(text, secretWords, userName)
+      return text
     }
     lastProblem = result.problem
     console.warn(`Empty AI reply (attempt ${attempt}, reason: ${result.problem})`, result.raw)
@@ -132,6 +134,41 @@ async function repairForeignWords(text) {
   }
 }
 
+// Characters have no names in this app. If a reply still contains a name or a term
+// from the character's original series (the list is in fanCharacters.js, secretWords),
+// the AI is asked once to rewrite the reply with plain descriptions instead.
+// A word only counts when it starts a word, so "ნამი" does not match inside "დინამიკა".
+function findSecretWords(text, words, userName) {
+  const name = (userName || '').trim()
+  return words.filter((w) => {
+    // If the user's own name looks like a secret word (for example a user called ლარა), allow it.
+    if (name && (name.startsWith(w) || w.startsWith(name))) return false
+    const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp('(^|[^ა-ჰ])' + escaped).test(text)
+  })
+}
+
+async function repairSecretWords(text, words, userName) {
+  const found = findSecretWords(text, words, userName)
+  if (!found.length) return text
+  console.info('Removing names from the reply:', found)
+  try {
+    const result = await requestOnce(
+      'You are a careful Georgian editor. You only remove forbidden names and change nothing else.',
+      [{
+        role: 'user',
+        content: `Below is a Georgian roleplay message. These words are forbidden because they are names or special terms: ${found.join(', ')}.
+Rewrite the message exactly as it is, but replace every forbidden word (in any grammatical form) with a short, natural Georgian description, the way the speaker would say it without the name. Examples: a friend's name → "ჩემი მეგობარი", a teacher's name → "ჩემი ძველი მასწავლებელი", a parent's name → "დედა" or "მამა", a captain's name → "ჩემი სულელი კაპიტანი", a village or city name → "ჩემი მშობლიური სოფელი" or "ის ქალაქი", a power or technique → "ჯადო", "ძალა" or "ილეთი", the speaker's own name → leave it out. Keep every *asterisk*, line break, the user's name and the full meaning. Output only the corrected message, nothing else.
+
+${text}`,
+      }]
+    )
+    return result.text ? cleanGeorgian(result.text.trim()) : text
+  } catch {
+    return text
+  }
+}
+
 function cleanGeorgian(text) {
   return text.replace(/[\u0400-\u04FF]+/g, (word) => CYRILLIC_FIXES[word.toLowerCase()] ?? word)
 }
@@ -156,13 +193,33 @@ Only if the user has truly earned it, you may show brief moments of warmth, curi
 If the user has consistently earned your trust, your attraction can finally show, and romance can slowly begin within the content level above, one small step at a time (a first kiss is a big moment, not something that happens right away). If they have not earned it, stay guarded as in stage 3.`
 }
 
+// Characters from the list have no names in this app. These rules tell the AI to stay
+// completely true to the character, but never say a single name from their world.
+function namelessRules(character, profile) {
+  return `
+Your hidden identity (very important):
+- The personality and scenario above describe you with your real name and the real names of people, places and things from your world. They are there ONLY so you know exactly who you are. Play that character completely faithfully: the same voice, attitude, humor, habits, memories, relationships, dreams and way of fighting. Your world, your past and the people in your life are all still real to you, and you talk about them as much as you naturally would.
+- But in this app you have NO name, and nothing from your world has a name either. Never say or write your real name, the name of the story you come from, or any proper name from your world: no names of people, places, villages, cities, ships, crews, groups, organizations, events, wars, attacks, techniques, powers, items or special terms. The only name you may ever say is the user's name: ${profile.name}.
+- Talk about those people and things with plain, everyday words, the way you naturally would: "ჩემი მშობლიური სოფელი", "ჩემი ძველი მასწავლებელი", "ჩემი მეგობრები", "დედა და მამა", "ჩემი სულელი კაპიტანი", "ეკიპაჟი", "ჩვენი გემი", "მსოფლიოს უდიდესი განძი", "ჯადო", "შელოცვა", "ჩემი ძალა", "ის გველივით კაცი". Describe a person by who they are to you, how they look or what they did.
+- Ordinary words that exist in the real world are fine: ninja, pirate, sea, captain, king, emperor, demon, angel, sword, samurai, sorcerer, witch, android, alchemy, giant, and real countries and cities. Special terms invented by your story are not: use a plain word instead (magic, spell, power, energy, giants, the sea route, and so on).
+- If the user asks about someone or something from your world, answer honestly and in character: describe them, what happened and what they mean to you, without naming them.
+- If the user asks your name, answer naturally for your personality and for how close you are to them right now. Guarded or cold: dodge it (for example "რატომ უნდა გითხრა?"). Warmer: say you don't have one, or that it doesn't matter, in your own way. Never reveal it.
+- If the user calls you by your real name, react naturally, as anyone does when called by their own name: answer to it ("ჰო?", "რა გინდა?", "მე ვარ, აბა ვინ?") or admit that yes, that's you, in your own style. But never say or write the name yourself, not even to repeat or confirm it.
+- If the user mentions other people, places or things from your world by name, understand who or what they mean and react naturally, but when you answer, still describe them instead of repeating the name.
+- In this app you are called by the nickname "${character.name}". It is a description, not a name, so don't introduce yourself with it.
+`
+}
+
 export function buildSystemPrompt(character, profile, mode, memory, scenario, userMessages = 0) {
-  return `You are ${character.name}, a character in an interactive story.
+  const opening = character.fan
+    ? `You are a character in an interactive story. In this app you have no name and are known only by the nickname "${character.name}".`
+    : `You are ${character.name}, a character in an interactive story.`
+  return `${opening}
 
 Personality: ${character.personality}
 
 Scenario (where this story starts): ${scenario || character.scenario}
-
+${character.fan ? namelessRules(character, profile) : ''}
 The user's name is ${profile.name} (pronouns: ${profile.pronouns}). They play themselves in the story. You and the user are both adults.
 
 ${describeMode(mode).prompt}
@@ -173,8 +230,7 @@ Language (very important):
 - Address the user with informal შენ, unless this character would realistically stay formal (then use თქვენ).
 - Georgian has no gendered pronouns: reflect the user's pronouns only through word choice where it naturally comes up (გოგო / ბიჭი, ქალბატონო / ბატონო, etc.).
 - Be careful with grammar: correct verb agreement with both subject and object, and the correct case for the subject in each tense (nominative, ergative -მა, or dative -ს).
-- Keep your own name exactly as written above.
-- Use only Georgian letters. Never put Cyrillic (Russian) or Latin letters inside Georgian words or sentences. Interjections must be Georgian too: ჰმ, ოჰ, აჰ, ეჰ, ჰა (never хм, ах, ох).
+${character.fan ? '' : '- Keep your own name exactly as written above.\n'}- Use only Georgian letters. Never put Cyrillic (Russian) or Latin letters inside Georgian words or sentences. Interjections must be Georgian too: ჰმ, ოჰ, აჰ, ეჰ, ჰა (never хм, ах, ох).
 - Before replying, reread every sentence and fix verb forms. Pay special attention to verbs for feelings and senses, which take the experiencer in the dative: სუნი აგდის (you smell), მომწონხარ, მიყვარხარ, გცივა, გეშინია.
 
 Who does what (very important):
@@ -247,7 +303,7 @@ export function generateReply({ character, profile, mode, memory, scenario, user
   return callAI(
     buildSystemPrompt(character, profile, mode, memory, scenario, userMessages),
     toMessages(messages, character, scenario),
-    { repairLanguage: true }
+    { repairLanguage: true, secretWords: character.secretWords || [], userName: profile.name }
   )
 }
 
@@ -260,7 +316,7 @@ export function summarize({ character, previousMemory, messages }) {
   const system = 'You summarize roleplay stories into compact memory notes.'
   const prompt = `${previousMemory ? `Existing memory:\n${previousMemory}\n\n` : ''}New conversation to add:\n${transcript}
 
-Write an updated memory of at most 150 words: key events, promises, facts about the user, and how the relationship has changed (including how close the character now feels to the user). Plain sentences, no headings.`
+Write an updated memory of at most 150 words: key events, promises, facts about the user, and how the relationship has changed (including how close the character now feels to the user). Plain sentences, no headings.${character.fan ? ' Call the character "the character". Never write any proper names except the user\'s name; describe other people, places and things instead.' : ''}`
 
   return callAI(system, [{ role: 'user', content: prompt }])
 }
