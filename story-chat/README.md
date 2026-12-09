@@ -41,3 +41,9 @@ and only allows the models listed in it.
 - **Privacy & terms:** `src/components/LegalPage.jsx` (a draft: have it checked before a paid launch).
   Put your email in `CONTACT_EMAIL` in `src/config.js`.
 - **Delete my data:** in the profile screen (click your name in the header).
+
+## Accounts (Supabase)
+
+1. Supabase → SQL Editor → New query → paste `supabase/schema.sql` → Run (once).
+2. Supabase → Authentication → URL Configuration: Site URL = your Vercel address; add `http://localhost:5173` to Redirect URLs.
+3. Vercel → Settings → Environment Variables: `SUPABASE_SECRET_KEY` = the secret key (needed only for deleting accounts). Never put it in the code.

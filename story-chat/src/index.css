@@ -420,3 +420,18 @@ button { cursor: pointer; }
   .story-card .cover-art { transition: none; }
   .typing span { animation: none; opacity: 0.6; }
 }
+
+/* ---------- Login screen + account ---------- */
+.gate-loading { align-items: center; }
+.gate-back { align-self: flex-start; margin-bottom: 1rem; }
+.auth-notice {
+  background: var(--velvet-2); border-left: 3px solid var(--rose);
+  border-radius: 0.6rem; padding: 0.8rem 1rem; color: var(--linen); font-size: 0.95rem;
+}
+.auth-switch { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; font-size: 0.92rem; }
+.account-box {
+  width: 100%; margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--velvet-3);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
+  color: var(--mauve); font-size: 0.92rem;
+}
+.account-box strong { color: var(--linen); font-weight: 600; }

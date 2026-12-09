@@ -18,7 +18,7 @@ function ageFrom(day, month, year) {
 // First screen (name, how to be addressed, date of birth for the 18+ check).
 // Also used to edit the profile later. The date of birth itself is never saved,
 // only the fact that the person is 18 or older.
-export default function AgeGate({ initial, onEnter, onDeleteData, onOpenLegal }) {
+export default function AgeGate({ initial, email, onEnter, onDeleteData, onOpenLegal, onLogout, onCancel }) {
   const [name, setName] = useState(initial?.name || '')
   const [pronouns, setPronouns] = useState(initial?.pronouns || 'they/them')
   const [day, setDay] = useState('')
@@ -54,6 +54,9 @@ export default function AgeGate({ initial, onEnter, onDeleteData, onOpenLegal })
 
   return (
     <main className="gate">
+      {onCancel && (
+        <button type="button" className="btn-ghost gate-back" onClick={onCancel}>უკან</button>
+      )}
       <span className="eyebrow-pill">✦ Story Chat</span>
       <h1 className="gate-title">{initial ? 'შენი პროფილი' : 'შენი ისტორია აქ იწყება.'}</h1>
       <p className="gate-lead">პერსონაჟები ყველა ისტორიაში შენს სახელს გამოიყენებენ და ისე მოგმართავენ, როგორც აქ აირჩევ.</p>
@@ -110,17 +113,26 @@ export default function AgeGate({ initial, onEnter, onDeleteData, onOpenLegal })
         </p>
       </form>
 
+      {email && (
+        <div className="account-box">
+          <p>შესული ხარ როგორც <strong>{email}</strong></p>
+          {onLogout && (
+            <button type="button" className="btn-ghost" onClick={onLogout}>ანგარიშიდან გასვლა</button>
+          )}
+        </div>
+      )}
+
       {initial && onDeleteData && (
         <div className="danger-zone">
-          <p>შეგიძლია წაშალო ყველაფერი, რაც ამ საიტმა ამ ბრაუზერში შეინახა: პროფილი, ყველა ჩატი და შენი პერსონაჟები.</p>
+          <p>შეგიძლია სამუდამოდ წაშალო შენი ანგარიში და ყველაფერი, რაც მასში ინახება: პროფილი, ყველა ჩატი და შენი პერსონაჟები.</p>
           <button
             type="button"
             className="btn-danger"
             onClick={() => {
-              if (confirm('ნამდვილად გინდა ყველა მონაცემის წაშლა? ამის დაბრუნება შეუძლებელია.')) onDeleteData()
+              if (confirm('ნამდვილად გინდა ანგარიშის და ყველა მონაცემის წაშლა? ამის დაბრუნება შეუძლებელია.')) onDeleteData()
             }}
           >
-            ყველა ჩემი მონაცემის წაშლა
+            ანგარიშის და ყველა მონაცემის წაშლა
           </button>
         </div>
       )}
